@@ -105,11 +105,13 @@ class SpeakerIdentifier:
     @staticmethod
     def _load_ecapa_encoder(source: str, savedir: str, device: str):
         from speechbrain.inference.speaker import EncoderClassifier
+        from speechbrain.utils.fetching import LocalStrategy
 
         encoder = EncoderClassifier.from_hparams(
             source=source,
             savedir=savedir,
             run_opts={"device": device},
+            local_strategy=LocalStrategy.COPY
         )
         encoder.eval()
         for param in encoder.parameters():
