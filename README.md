@@ -15,6 +15,7 @@ speaker-id-ecapa/
     ├── dataset.py          # PyTorch Dataset: VAD-stripped speech + random 1.5s crops & aug
     ├── model.py            # ECAPA-TDNN extractor, centroid / AAM-Softmax / linear heads, predict_window()
     ├── evaluate.py         # 1.5s sliding-window (0.5s hop) evaluation: Acc, Macro-F1, CM, EER, minDCF
+    ├── export_production.py# Stage 2 full-data export merging train.csv + test.csv -> production_model.pt
     └── stream.py           # Real-time 1.5s circular ring buffer + VAD + 3-hop smoothed mic inference
 ```
 
@@ -65,7 +66,7 @@ python -m src.model --mode centroid --crops-per-utt 20 --output checkpoints/spea
 python -m src.model --mode aam_softmax --epochs 15 --crops-per-utt 20 --augment --output checkpoints/speaker_id.pt
 ```
 
-### 3. Offline Sliding-Window Evaluation & Threshold Calibration
+### 3. Offline Sliding-Window Evaluation & Threshold Calibration (Stage 1)
 
 Evaluates `data/manifests/test.csv` using a 1.5-second window and 0.5-second hop, skipping windows with `<60%` active speech via Silero VAD. Computes Top-1 Accuracy, Macro-F1, Confusion Matrix, EER, and minDCF across target vs. non-target trials:
 
@@ -75,7 +76,20 @@ python -m src.evaluate --checkpoint checkpoints/speaker_id.pt --update-threshold
 
 (`--update-threshold eer` or `--update-threshold mindcf` writes the calibrated `"Unknown"` rejection threshold back into the checkpoint.)
 
-### 4. Real-Time Microphone Inference
+### 4. Export Full-Data Production Model (Stage 2)
+
+After offline evaluation and threshold calibration are complete, build the final deployment checkpoint using **all** available recordings per speaker (`train.csv` + `test.csv` merged in memory, i.e., `session1`, `session2`, and `session3`) without overwriting `checkpoints/speaker_id.pt` or modifying the CSV split files:
+
+```bash
+python -m src.export_production \
+  --mode centroid \
+  --eval-checkpoint checkpoints/speaker_id.pt \
+  --output checkpoints/production_model.pt
+```
+
+*(For AAM-Softmax with augmentation, pass `--mode aam_softmax --epochs 15 --crops-per-utt 20 --augment`.)*
+
+### 5. Real-Time Microphone Inference
 
 List available audio devices:
 
@@ -86,13 +100,13 @@ python -m src.stream --list-devices
 Run live 16 kHz mono microphone inference (1.5s circular ring buffer, 0.5s hop, zero disk I/O, Silero VAD `<60%` speech gating, 3-hop EMA or majority-vote smoothing):
 
 ```bash
-python -m src.stream --checkpoint checkpoints/speaker_id.pt --smoothing ema
+python -m src.stream --checkpoint checkpoints/production_model.pt --smoothing ema
 ```
 
 You can also test the exact ring-buffer streaming loop on a test WAV file without a microphone:
 
 ```bash
-python -m src.stream --checkpoint checkpoints/speaker_id.pt --simulate-wav data/processed/spk_01/session3.wav
+python -m src.stream --checkpoint checkpoints/production_model.pt --simulate-wav data/processed/spk_01/session3.wav
 ```
 
 ## Programmatic Window Inference API
