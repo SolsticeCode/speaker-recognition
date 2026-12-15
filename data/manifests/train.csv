@@ -1,4 +1,6 @@
 utt_id,speaker_id,wav_path,duration
+alif_alif00,alif,data/processed/alif/alif00.wav,17.800
+alif_alif01,alif,data/processed/alif/alif01.wav,11.752
 bumi_bumi00,bumi,data/processed/bumi/bumi00.wav,13.516
 bumi_bumi01,bumi,data/processed/bumi/bumi01.wav,26.948
 dava_dava00,dava,data/processed/dava/dava00.wav,17.964
