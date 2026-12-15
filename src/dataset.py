@@ -64,7 +64,7 @@ class SpeakerCropDataset(Dataset):
 
     def __init__(
         self,
-        manifest_csv: str | Path,
+        manifest_csv: str | Path | None = None,
         crop_samples: int = WINDOW_SAMPLES,
         crops_per_utt: int = 20,
         strip_vad: bool = True,
@@ -74,9 +74,17 @@ class SpeakerCropDataset(Dataset):
         reverb_prob: float = 0.35,
         snr_db_range: tuple[float, float] = (10.0, 25.0),
         seed: int = 42,
+        records: list[UtteranceRecord] | None = None,
     ) -> None:
         super().__init__()
-        self.records = read_manifest(manifest_csv)
+        if records is not None:
+            if not records:
+                raise ValueError("Provided records list is empty.")
+            self.records = list(records)
+        elif manifest_csv is not None:
+            self.records = read_manifest(manifest_csv)
+        else:
+            raise ValueError("Either 'manifest_csv' or 'records' must be provided.")
         self.speakers = sorted({r.speaker_id for r in self.records})
         self.speaker_to_idx = {spk: i for i, spk in enumerate(self.speakers)}
         self.crop_samples = crop_samples

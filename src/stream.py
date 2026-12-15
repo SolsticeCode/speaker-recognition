@@ -290,7 +290,12 @@ def run_simulated_wav_stream(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Real-time microphone closed-set speaker identification CLI.")
-    parser.add_argument("--checkpoint", type=Path, default=Path("checkpoints/speaker_id.pt"))
+    parser.add_argument(
+        "--checkpoint",
+        type=Path,
+        default=Path("checkpoints/speaker_id.pt"),
+        help="Path to speaker ID checkpoint (default: checkpoints/speaker_id.pt; pass checkpoints/production_model.pt for live deployment).",
+    )
     parser.add_argument("--smoothing", choices=("ema", "majority"), default="ema")
     parser.add_argument("--history-hops", type=int, default=3, help="Number of 0.5s hops to smooth over.")
     parser.add_argument("--ema-alpha", type=float, default=0.5, help="EMA weight for the newest hop.")
