@@ -204,11 +204,11 @@ class SpeakerIdentifier:
                 correct += int((preds == targets).sum().item())
                 total += bs
 
-            if epoch == 1 or epoch == epochs or epoch % 5 == 0:
-                print(
-                    f"[model] Epoch {epoch:02d}/{epochs:02d} | "
-                    f"loss={total_loss / max(1, total):.4f} | crop_acc={correct / max(1, total):.4f}"
-                )
+            # if epoch == 1 or epoch == epochs or epoch % 5 == 0:
+            print(
+                f"[model] Epoch {epoch:02d}/{epochs:02d} | "
+                f"loss={total_loss / max(1, total):.4f} | crop_acc={correct / max(1, total):.4f}"
+            )
         self.head.eval()
 
     @torch.inference_mode()
