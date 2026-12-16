@@ -35,6 +35,7 @@ pip install -r requirements.txt
 ### 1. Prepare Dataset & Split Manifests (Anti-Leakage)
 
 Place three 20+ second recordings per speaker under `data/raw/<speaker_id>/`:
+
 - `session1.wav` and `session2.wav` → assigned to `train.csv`
 - `session3.wav` → assigned to `test.csv`
 

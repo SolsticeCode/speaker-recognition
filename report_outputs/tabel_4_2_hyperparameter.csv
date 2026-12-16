@@ -1,0 +1,8 @@
+Parameter / Komponen,Konfigurasi
+Arsitektur Ekstraktor Fitur,"speechbrain/spkrec-ecapa-voxceleb (Frozen, 192-d L2-normalized)"
+Kepala Klasifikasi,"AAM-Softmax (scale s = 30.0, margin m = 0.20 rad)"
+Himpunan Data Latih,"22 rekaman (Sesi 00 & 01, 11 pembicara)"
+Pencuplikan Latih,"20 potongan acak 1,5 detik (24.000 sampel) per rekaman / epoch (440 sampel / epoch)"
+Augmentasi Akustik,"Noise aditif (p=0,50; SNR 10–25 dB), RIR gema (p=0,35; RT60 0,10–0,32 dtk), Gain [-6, +3] dB"
+Optimizer & Pelatihan,"AdamW (lr = 1e-2, weight_decay = 1e-4, batch_size = 16, 15 epoch)"
+Gerbang Ucapan Aktif,"Silero VAD >= 60% per jendela 1,5 detik"
