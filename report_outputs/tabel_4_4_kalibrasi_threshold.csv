@@ -1,0 +1,9 @@
+Metrik / Parameter Kalibrasi,Nilai Hasil Pengujian
+Jumlah Uji Skor Target,514 skor
+Jumlah Uji Skor Non-Target,5140 skor
+Skor Target (Mean ± Std),"0.4279 ± 0.0772 (min=0.2027, max=0.6199)"
+Skor Non-Target (Mean ± Std),"-0.0401 ± 0.0778 (min=-0.3669, max=0.2760)"
+Equal Error Rate (EER),0.16% pada threshold θ = 0.2030
+"Minimum DCF (P_target = 0,01)",0.0233 pada threshold θ = 0.2781
+Threshold Tersimpan (Stage 1),θ = 0.2500 (speaker_id.pt)
+Artefak Produksi (Stage 2),"production_model.pt: mode=aam_softmax, speakers=11, threshold=0.2781"

@@ -1,0 +1,13 @@
+ID Pembicara,Jendela Dievaluasi,Jendela Dilewati VAD,Precision,Recall,F1-Score
+alif,19,0,1.0,1.0,1.0
+bumi,59,6,1.0,1.0,1.0
+dava,52,3,1.0,1.0,1.0
+farhan,42,4,1.0,1.0,1.0
+ghatfaan,41,0,1.0,1.0,1.0
+gunawan,42,4,1.0,1.0,1.0
+raihan,58,0,1.0,1.0,1.0
+rifqu,59,0,1.0,1.0,1.0
+syarif,56,0,1.0,1.0,1.0
+toyyib,46,0,1.0,1.0,1.0
+yunika,40,3,1.0,1.0,1.0
+Macro Average / Total,514,20,1.0,1.0,1.0
