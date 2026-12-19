@@ -1,65 +1,122 @@
-## Jika ingin kontribusi di kode
-1. Tolong baca/simpan tautan ini
-- Notes of Pattern Recognition Project
-  
-## Spesifikasi
-Your project is a **real-time closed-set speaker recognition system** built with **SpeechBrain** and a pretrained **ECAPA-TDNN** model (`speechbrain/spkrec-ecapa-voxceleb`).
+# Real-Time Closed-Set Speaker Identification (SpeechBrain ECAPA-TDNN)
 
----
+A modular end-to-end closed-set speaker identification pipeline using [`speechbrain/spkrec-ecapa-voxceleb`](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb) (192-d L2-normalized ECAPA-TDNN embeddings), Silero VAD gating, anti-leakage session splitting, and real-time 1.5-second circular ring-buffer microphone inference.
 
-### Core Project Specifications
-  
-* **Task & Goal:** Closed-set speaker identification—recognizing **new live or unseen voice recordings** coming from the **exact same known group of speakers**.
-* **Model & Toolkit:** Using **SpeechBrain**'s speaker embedding pipeline with **`speechbrain/spkrec-ecapa-voxceleb`**, keeping the backbone frozen or fine-tuning an **$N$-speaker classification head** (such as AAM-Softmax / AM-Softmax) rather than training from scratch or using an ASR recipe.
-* **Dataset & Splitting:** A newly recorded clean dataset in **mono 16 kHz PCM WAV** format, structured around **three 20+ second recordings per speaker**, split **by whole recording/session** (never by randomly slicing a single file) so every speaker appears in train and test without room or mic leakage.
-* **Training Strategy for Short Windows:** Sampling **random 1.0–1.5 second crops on the fly** (after stripping silence with VAD) from the 20+ second training files—with acoustic augmentation (noise/reverb)—so the model's pooling matches short real-time windows.
-* **Real-Time Inference Pipeline:** Processing live microphone audio via a **1.0–1.5 s sliding ring buffer** (0.25–0.5 s hop), gated by **VAD** to skip silence, smoothed over consecutive windows, and guarded by a confidence threshold for unknown/non-speech rejection.
-* **Evaluation Metrics:** Primarily **Top-1 Accuracy**, **Macro-F1**, and a **confusion matrix** across held-out sliding windows, optionally supplemented with **minDCF** (and EER) when evaluating pairwise/thresholded verification scores.
-  
-## Pipeline
-In this project, **`speechbrain/spkrec-ecapa-voxceleb` acts as the core acoustic feature-to-identity engine**—converting short 1.0–1.5 second speech windows into **192-dimensional speaker embeddings** that either train a lightweight classifier head (or cosine prototype gallery) or run live predictions on streaming microphone buffers.
-  
-Rather than treating ECAPA-TDNN as an end-to-end black box trained from scratch, your pipeline uses it in **three distinct stages**:
-  
----
-  
-### 1. Enrollment / Training Stage: Short-Window Feature Extractor (or Partially Fine-Tuned Backbone)
-  
-* **Input:** Random **1.0–1.5 second crops** (16,000–24,000 samples at 16 kHz mono) sampled on the fly from your two VAD-trimmed 20+ second training recordings per speaker, augmented with noise and room impulse responses (RIR).
-* **Inside ECAPA-TDNN:**
-1. SpeechBrain's feature pipeline converts each 1.0–1.5 s waveform into **80-dimensional log Mel-filterbanks** and applies per-segment mean/variance normalization.
-2. The pretrained `SE-Res2Block` layers and Attentive Statistics Pooling (`ASP`) collapse the time frames into a single **192-dimensional L2-normalized vector** per crop.
-  
-  
-* **Role of the Weights:**
-* ~~**Frozen setup (For backup in case speaker count N < 5):** ECAPA-TDNN weights remain locked; the 192-d vectors are used either to compute an **averaged speaker centroid** per enrolled speaker or to train a lightweight **Linear / AAM-Softmax classification head** over your $N$ known speakers.~~
-* **Partial fine-tuning setup (Selected for scope):** The lower convolutional blocks stay frozen while only the upper `SE-Res2Block`, `ASP` pooling, and $N$-class head adapt to your 1.0–1.5 s windows and recording environment.
-  
-  
-  
-### 2. Offline Evaluation Stage: Sliding-Window Benchmark
-  
-* **Input:** Your held-out third 20+ second recording per speaker, stepped through with a **1.0–1.5 s sliding window** (0.25–0.5 s hop) to mirror live audio.
-* **ECAPA-TDNN's Role:** Generates a 192-d embedding (and class logits or cosine similarity scores against each speaker's centroid) for every active-speech window.
-* **Output Verification:** You score those window-level outputs using **Top-1 Accuracy**, **Macro-F1**, and a **confusion matrix**—and optionally compute **minDCF / EER** across target vs. non-target window similarity scores to calibrate your unknown-speaker rejection threshold.
-  
-### 3. Real-Time Inference Stage: Low-Latency Stream Encoder
-  
-During live deployment, ECAPA-TDNN sits inside your audio callback loop behind a Voice Activity Detector (VAD):
-  
+## Repository Structure
+
+```text
+speaker-id-ecapa/
+├── requirements.txt
+├── README.md
+└── src/
+    ├── __init__.py
+    ├── audio_utils.py      # 16 kHz mono WAV / float32 tensor I/O & Silero VAD wrapper
+    ├── prepare_data.py     # Audio standardization, VAD trimming, session split & CSV manifests
+    ├── dataset.py          # PyTorch Dataset: VAD-stripped speech + random 1.5s crops & aug
+    ├── model.py            # ECAPA-TDNN extractor, centroid / AAM-Softmax / linear heads, predict_window()
+    ├── evaluate.py         # 1.5s sliding-window (0.5s hop) evaluation: Acc, Macro-F1, CM, EER, minDCF
+    ├── export_production.py# Stage 2 full-data export merging train.csv + test.csv -> production_model.pt
+    └── stream.py           # Real-time 1.5s circular ring buffer + VAD + 3-hop smoothed mic inference
 ```
-[Mic Stream (16 kHz mono)]
-│
-▼
-[1.0–1.5 s Ring Buffer] ──► [VAD Check: ≥ 60–70% speech?] ──(No)──► Skip / "Silence"
-│ (Yes, every 0.25–0.5 s hop)
-▼
-[ECAPA-TDNN (eval / inference_mode)] ──► 192-d Embedding
-│
-▼
-[Classifier Head / Cosine Similarity] ──► Smooth over 2–3 hops ──► Threshold Check ──► Speaker ID or "Unknown"
-  
+
+## Setup
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
 ```
-  
-* **Zero disk I/O:** Raw `float32` PCM frames from your ring buffer go directly into `encode_batch()` (or an exported ONNX graph) without saving `.wav` files.
-* **Temporal stability:** Because ECAPA-TDNN runs every **0.25–0.5 seconds** on overlapping 1.0–1.5 s windows, averaging logits or cosine scores across the last 2–3 hops prevents label flickering while keeping speaker detection latency under ~1.5 seconds.
+
+> **Linux audio note:** `sounddevice` requires PortAudio (`sudo apt-get install -y libportaudio2` on Ubuntu/Debian).
+
+## Step-by-Step Pipeline
+
+### 1. Prepare Dataset & Split Manifests (Anti-Leakage)
+
+Place three 20+ second recordings per speaker under `data/raw/<speaker_id>/`:
+- `session1.wav` and `session2.wav` → assigned to `train.csv`
+- `session3.wav` → assigned to `test.csv`
+
+Run preparation (standardizes to 16 kHz, mono, 16-bit PCM WAV and trims silence via Silero VAD):
+
+```bash
+python -m src.prepare_data
+```
+
+Or generate synthetic 22-second demo recordings for 4 speakers to smoke-test immediately:
+
+```bash
+python -m src.prepare_data --generate-synthetic-demo
+```
+
+This creates `data/manifests/train.csv` and `data/manifests/test.csv` with columns `utt_id,speaker_id,wav_path,duration`.
+
+### 2. Enroll Speakers / Train Short-Window Head
+
+**Option A — Fast frozen-embedding centroid baseline** (averaged L2-normalized 1.5s crop embeddings + cosine similarity):
+
+```bash
+python -m src.model --mode centroid --crops-per-utt 20 --output checkpoints/speaker_id.pt
+```
+
+**Option B — Discriminative AAM-Softmax (or Linear) head on 1.5s crops** with optional noise & reverb augmentation:
+
+```bash
+python -m src.model --mode aam_softmax --epochs 15 --crops-per-utt 20 --augment --output checkpoints/speaker_id.pt
+```
+
+### 3. Offline Sliding-Window Evaluation & Threshold Calibration (Stage 1)
+
+Evaluates `data/manifests/test.csv` using a 1.5-second window and 0.5-second hop, skipping windows with `<60%` active speech via Silero VAD. Computes Top-1 Accuracy, Macro-F1, Confusion Matrix, EER, and minDCF across target vs. non-target trials:
+
+```bash
+python -m src.evaluate --checkpoint checkpoints/speaker_id.pt --update-threshold mindcf
+```
+
+(`--update-threshold eer` or `--update-threshold mindcf` writes the calibrated `"Unknown"` rejection threshold back into the checkpoint.)
+
+### 4. Export Full-Data Production Model (Stage 2)
+
+After offline evaluation and threshold calibration are complete, build the final deployment checkpoint using **all** available recordings per speaker (`train.csv` + `test.csv` merged in memory, i.e., `session1`, `session2`, and `session3`) without overwriting `checkpoints/speaker_id.pt` or modifying the CSV split files:
+
+```bash
+python -m src.export_production \
+  --mode centroid \
+  --eval-checkpoint checkpoints/speaker_id.pt \
+  --output checkpoints/production_model.pt
+```
+
+*(For AAM-Softmax with augmentation, pass `--mode aam_softmax --epochs 15 --crops-per-utt 20 --augment`.)*
+
+### 5. Real-Time Microphone Inference
+
+List available audio devices:
+
+```bash
+python -m src.stream --list-devices
+```
+
+Run live 16 kHz mono microphone inference (1.5s circular ring buffer, 0.5s hop, zero disk I/O, Silero VAD `<60%` speech gating, 3-hop EMA or majority-vote smoothing):
+
+```bash
+python -m src.stream --checkpoint checkpoints/production_model.pt --smoothing ema
+```
+
+You can also test the exact ring-buffer streaming loop on a test WAV file without a microphone:
+
+```bash
+python -m src.stream --checkpoint checkpoints/production_model.pt --simulate-wav data/processed/spk_01/session3.wav
+```
+
+## Programmatic Window Inference API
+
+```python
+from src.audio_utils import load_wav_16k
+from src.model import SpeakerIdentifier
+
+identifier = SpeakerIdentifier.load("checkpoints/speaker_id.pt")
+window = load_wav_16k("data/processed/spk_01/session3.wav")[:24000]
+result = identifier.predict_window(window)
+# {"speaker_id": "spk_01" | "Unknown" | "Silence", "confidence": float, "scores": {...}}
+```

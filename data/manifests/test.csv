@@ -1,0 +1,12 @@
+utt_id,speaker_id,wav_path,duration
+alif_alif02,alif,data/processed/alif/alif02.wav,10.620
+bumi_bumi02,bumi,data/processed/bumi/bumi02.wav,33.820
+dava_dava02,dava,data/processed/dava/dava02.wav,28.822
+farhan_farhan02,farhan,data/processed/farhan/farhan02.wav,24.284
+ghatfaan_ghatfaan02,ghatfaan,data/processed/ghatfaan/ghatfaan02.wav,21.756
+gunawan_gunawan02,gunawan,data/processed/gunawan/gunawan02.wav,24.156
+raihan_raihan02,raihan,data/processed/raihan/raihan02.wav,30.140
+rifqu_rifqu02,rifqu,data/processed/rifqu/rifqu02.wav,30.972
+syarif_syarif02,syarif,data/processed/syarif/syarif02.wav,29.240
+toyyib_toyyib02,toyyib,data/processed/toyyib/toyyib02.wav,24.380
+yunika_yunika02,yunika,data/processed/yunika/yunika02.wav,22.780
